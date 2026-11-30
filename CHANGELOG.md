@@ -1,5 +1,25 @@
 # Historial de cambios
 
+## 1.1.2 — 2026-11-30
+
+### Añadido
+- Frenado por eje con transferencia de carga dinámica y límite de agarre por
+  eje (ABS) en `ModeloAdherenciaLongitudinal`, con el nuevo tipo `RepartoFrenado`.
+- Punto muerto y desembrague en `Carro`: botón **`Punto muerto`** y tecla **`N`**
+  en la cabina. Sin tracción ni freno motor, el régimen cae a ralentí y el
+  vehículo planea.
+- Seis comprobaciones nuevas en la suite: reparto por eje, uso total del agarre,
+  recorte del ABS con un eje degradado, planeo en punto muerto, ausencia de
+  tracción y caída a ralentí.
+
+### Cambiado
+- El parámetro `desaceleracionMaximaFrenadoG` pasa a ser `coeficienteFrenado`,
+  un coeficiente de agarre por eje. Las distancias de frenada documentadas no
+  cambian porque con el mismo coeficiente en ambos ejes el resultado equivale a
+  `μ_frenado × g`.
+- El apagado en marcha ya no es la única forma de planear: desembragar elimina
+  el freno motor que antes se aplicaba siempre con una marcha engranada.
+
 ## 1.1.0 — 2026-11-15
 
 ### Añadido

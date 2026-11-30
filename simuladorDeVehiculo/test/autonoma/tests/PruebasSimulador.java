@@ -1,7 +1,10 @@
 package autonoma.tests;
 
 import autonoma.models.Carro;
+import autonoma.models.fisica.ModeloAdherenciaLongitudinal;
+import autonoma.models.fisica.RepartoFrenado;
 import autonoma.models.fisica.ResistenciaCarretera;
+import autonoma.models.fisica.TipoTraccion;
 import autonoma.models.vehiculos.CatalogoVehiculos;
 import java.util.List;
 
@@ -29,7 +32,9 @@ public final class PruebasSimulador {
         pruebaPrestacionesGolf();
         pruebaPrestacionesBrz();
         pruebaFrenada();
+        pruebaFrenadoPorEje();
         pruebaApagadoEnMarcha();
+        pruebaPuntoMuerto();
         pruebaProteccionManual();
         pruebaCajaDsg();
         pruebaResistenciaCarretera();
@@ -91,6 +96,43 @@ public final class PruebasSimulador {
                 String.format("%.2f s, %.2f m", frenadaBrz[0], frenadaBrz[1]));
     }
 
+    /** Comprueba el reparto de frenada por eje, la transferencia de carga y el límite del ABS. */
+    private static void pruebaFrenadoPorEje() {
+        ModeloAdherenciaLongitudinal golf = new ModeloAdherenciaLongitudinal(
+                1457, 1.11, 0.62, 0.55, 2.627, 1.05);
+
+        RepartoFrenado suave = golf.calcularRepartoFrenadoN(0.3);
+        RepartoFrenado fondo = golf.calcularRepartoFrenadoN(1.0);
+        double proporcionSuave = suave.fuerzaDelanteraN() / suave.fuerzaTotalN();
+        double proporcionFondo = fondo.fuerzaDelanteraN() / fondo.fuerzaTotalN();
+        comprobar("La transferencia de carga carga más al eje delantero al frenar",
+                proporcionFondo > proporcionSuave && proporcionFondo > 0.80,
+                String.format("%.0f%% delantero al 30%% del pedal, %.0f%% a fondo",
+                        proporcionSuave * 100, proporcionFondo * 100));
+
+        double agarreTotal = 1.05 * 1457 * 9.80665;
+        comprobar("Frenada a fondo usa todo el agarre disponible",
+                Math.abs(fondo.fuerzaTotalN() - agarreTotal) < 5,
+                String.format("%.0f N frente a %.0f N de agarre", fondo.fuerzaTotalN(), agarreTotal));
+
+        ModeloAdherenciaLongitudinal traseroDegradado = new ModeloAdherenciaLongitudinal(
+                1457, 1.11, 0.62, 0.55, 2.627, 1.05, 0.60, TipoTraccion.DELANTERA);
+        boolean respetaAgarre = true;
+        double totalLimitado = 0;
+        for (int paso = 1; paso <= 10; paso++) {
+            RepartoFrenado reparto = traseroDegradado.calcularRepartoFrenadoN(paso / 10.0);
+            double desaceleracion = reparto.fuerzaTotalN() / 1457;
+            double cargaTrasera = 1457 * 9.80665 * 0.38 - 1457 * desaceleracion * 0.55 / 2.627;
+            if (reparto.fuerzaTraseraN() > 0.60 * Math.max(0, cargaTrasera) + 1.0) {
+                respetaAgarre = false;
+            }
+            totalLimitado = reparto.fuerzaTotalN();
+        }
+        comprobar("El ABS no deja que un eje supere su agarre",
+                respetaAgarre && totalLimitado < agarreTotal - 100,
+                String.format("total limitado a %.0f N con el eje trasero degradado", totalLimitado));
+    }
+
     private static void pruebaApagadoEnMarcha() {
         Carro detenido = buscar("Golf");
         detenido.encender();
@@ -126,6 +168,49 @@ public final class PruebasSimulador {
         avanzar(brz, 2);
         comprobar("Acelerador ignorado con motor apagado", brz.getVelocidadMps() < antes,
                 String.format("%.1f → %.1f km/h", antes * 3.6, brz.getVelocidadMps() * 3.6));
+    }
+
+    /** Comprueba que desembragar desconecte el motor y permita planear. */
+    private static void pruebaPuntoMuerto() {
+        Carro planeo = buscar("Golf");
+        acelerarHasta(planeo, 100, 30);
+        planeo.setAcelerador(0);
+        planeo.apagar();
+        planeo.setPuntoMuerto(true);
+        double distancia = 0;
+        double tiempo = 0;
+        double velocidadAnterior = planeo.getVelocidadMps();
+        while (planeo.getVelocidadMps() > 0 && tiempo < 900) {
+            distancia += velocidadAnterior * DT;
+            avanzarUnPaso(planeo);
+            tiempo += DT;
+            velocidadAnterior = planeo.getVelocidadMps();
+        }
+        comprobar("El punto muerto elimina el freno motor y permite planear",
+                tiempo > 200 && tiempo < 900 && distancia > 2000,
+                String.format("%.0f s y %.0f m desde 100 km/h, frente a 38 s y 419 m engranado",
+                        tiempo, distancia));
+
+        Carro traccion = buscar("Golf");
+        acelerarHasta(traccion, 100, 30);
+        traccion.setPuntoMuerto(true);
+        double antes = traccion.getVelocidadMps();
+        traccion.setAcelerador(1);
+        avanzar(traccion, 3);
+        comprobar("En punto muerto el motor no entrega tracción",
+                traccion.getVelocidadMps() < antes,
+                String.format("%.1f → %.1f km/h", antes * 3.6, traccion.getVelocidadMps() * 3.6));
+
+        Carro ralenti = buscar("BRZ");
+        acelerarHasta(ralenti, 120, 40);
+        int rpmEngranado = ralenti.getRevoluciones();
+        ralenti.setPuntoMuerto(true);
+        avanzar(ralenti, 1);
+        comprobar("En punto muerto el régimen cae a ralentí",
+                ralenti.getRevoluciones() == ralenti.getMotor().getRevolucionesMinimas()
+                        && ralenti.getRevoluciones() < rpmEngranado,
+                String.format("%d rpm frente a %d engranado",
+                        ralenti.getRevoluciones(), rpmEngranado));
     }
 
     private static void pruebaProteccionManual() {

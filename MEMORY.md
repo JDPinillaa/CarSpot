@@ -3,7 +3,7 @@
 Memoria breve del simulador Java; actualizar cuando cambien decisiones o estado.
 
 ## Estado actual
-- Repositorio dedicado a `simuladorDeVehiculo/` (Java 22/Swing). Versión **1.1.0**
+- Repositorio dedicado a `simuladorDeVehiculo/` (Java 22/Swing). Versión **1.1.2**
   en la rama `feature/simulador-v1.1`, publicada con el PR #4 hacia `main`;
   `CHANGELOG.md` resume los cambios.
 - `autonoma.models` modularizado por dominio:
@@ -18,7 +18,7 @@ Memoria breve del simulador Java; actualizar cuando cambien decisiones o estado.
     `ModeloAdherenciaLongitudinal` y `TipoTraccion`.
 - Suite de pruebas deterministas sin dependencias en
   `simuladorDeVehiculo/test/autonoma/tests/PruebasSimulador.java`; se ejecuta
-  con `./simuladorDeVehiculo/pruebas.sh` o `ant pruebas`. 15 comprobaciones.
+  con `./simuladorDeVehiculo/pruebas.sh` o `ant pruebas`. 18 comprobaciones.
 - Vehículos activos:
   1. **Volkswagen Golf GTI Mk8.5 (265 PS, DSG7, FWD)**: 0–100 en 5,75 s,
      0–200 en 21,03 s, vmax 250 km/h; frenada 100–0 en 36,38 m.
@@ -29,6 +29,10 @@ Memoria breve del simulador Java; actualizar cuando cambien decisiones o estado.
   coche se detiene en 36–38 s; documentado como supuesto, no dato de fábrica.
 - `Cabina` libera los pedales al perder el foco y admite `W`/`S` además del
   mouse. Los manuales cambian con `+`/`-` o botones.
+- El frenado reparte por carga dinámica por eje y recorta a `μ_frenado × Fz`
+  (ABS); a fondo equivale a `μ_frenado × g` y las distancias no cambian.
+- En punto muerto (`N` o botón) no hay tracción ni freno motor: desde 100 km/h
+  el Golf apagado tarda ~300 s y ~2,9 km en detenerse.
 
 ## Decisiones permanentes
 - Mantener el modelo físico separado de Swing y audio; cada vehículo extiende
@@ -42,5 +46,5 @@ Memoria breve del simulador Java; actualizar cuando cambien decisiones o estado.
 - Confirmar relaciones y finales de la DQ381 del GTI Mk8.5 con documentación VW.
 - Obtener resistencia de carretera de la variante europea del GTI y medición de
   vmax/aceleración en tramo alto.
-- Mejorar el frenado con agarre por eje, ABS y transferencia de carga.
-- Modelar punto muerto/desembrague para el apagado en marcha y el planeo.
+- Contrastar el reparto de frenado por eje con mediciones comparables; el
+  coeficiente de frenado sigue siendo calibrado y único.

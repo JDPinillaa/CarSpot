@@ -36,6 +36,7 @@ public final class Cabina extends JFrame {
     private final JLabel marcha = new JLabel("Marcha 1", SwingConstants.CENTER);
     private final JButton subirMarcha = new JButton("＋ Marcha");
     private final JButton bajarMarcha = new JButton("－ Marcha");
+    private final JButton puntoMuerto = new JButton("Punto muerto");
 
     public Cabina(Carro carro) {
         this.carro = carro;
@@ -115,6 +116,7 @@ public final class Cabina extends JFrame {
         bajarMarcha.setEnabled(carro.isManual());
         estilizar(subirMarcha);
         estilizar(bajarMarcha);
+        estilizar(puntoMuerto);
 
         encender.addActionListener(e -> {
             if (!carro.isEncendido()) {
@@ -134,8 +136,10 @@ public final class Cabina extends JFrame {
         controlarPedal(frenar, false);
         subirMarcha.addActionListener(e -> cambiarMarcha(1));
         bajarMarcha.addActionListener(e -> cambiarMarcha(-1));
+        puntoMuerto.addActionListener(e -> alternarPuntoMuerto());
         informacion.addActionListener(e -> mostrarEstado());
         botones.add(encender); botones.add(apagar); botones.add(acelerar); botones.add(frenar);
+        botones.add(puntoMuerto);
         if (carro.isManual()) { botones.add(bajarMarcha); botones.add(subirMarcha); }
         botones.add(informacion);
         contenedor.add(botones, BorderLayout.CENTER);
@@ -149,6 +153,15 @@ public final class Cabina extends JFrame {
         // Pedales con teclado: mantener W o S equivale a mantener el botón.
         enlazarPedal(entradas, acciones, KeyEvent.VK_W, true);
         enlazarPedal(entradas, acciones, KeyEvent.VK_S, false);
+
+        // Desembragar con N equivale al botón de punto muerto.
+        entradas.put(KeyStroke.getKeyStroke(KeyEvent.VK_N, 0), "puntoMuerto");
+        acciones.put("puntoMuerto", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                alternarPuntoMuerto();
+            }
+        });
 
         if (!carro.isManual()) return;
 
@@ -204,6 +217,11 @@ public final class Cabina extends JFrame {
         actualizarTablero();
     }
 
+    private void alternarPuntoMuerto() {
+        carro.setPuntoMuerto(!carro.isPuntoMuerto());
+        actualizarTablero();
+    }
+
     private JButton boton(String texto, Color fondo) {
         JButton boton = new JButton(texto);
         estilizar(boton);
@@ -251,15 +269,22 @@ public final class Cabina extends JFrame {
         rpm.setValor(carro.getRevoluciones());
         estado.setText(carro.isEncendido() ? "MOTOR ENCENDIDO" : "MOTOR APAGADO");
         estado.setForeground(carro.isEncendido() ? new Color(123, 212, 168) : new Color(163, 174, 179));
-        marcha.setText("Marcha " + carro.getMarchaActual() + "   ·   " + carro.getRevoluciones() + " rpm");
-        datosTransmision.setText("Marcha " + carro.getMarchaActual() + "   ·   " + carro.getTipoTransmision());
+        boolean desembragado = carro.isPuntoMuerto();
+        puntoMuerto.setText(desembragado ? "Embragar" : "Punto muerto");
+        marcha.setText(desembragado
+                ? "Punto muerto   ·   " + carro.getRevoluciones() + " rpm"
+                : "Marcha " + carro.getMarchaActual() + "   ·   " + carro.getRevoluciones() + " rpm");
+        datosTransmision.setText(desembragado
+                ? "Punto muerto   ·   " + carro.getTipoTransmision()
+                : "Marcha " + carro.getMarchaActual() + "   ·   " + carro.getTipoTransmision());
     }
 
     private void mostrarEstado() {
         JOptionPane.showMessageDialog(this,
                 "Vehículo: " + carro.getNombre() + "\nMotor encendido: " + carro.isEncendido()
                 + "\nVelocidad: " + carro.getVelocidadActual() + " km/h\nRevoluciones: " + carro.getRevoluciones()
-                + " rpm\nTransmisión: " + carro.getTipoTransmision() + "\nMarcha: " + carro.getMarchaActual(),
+                + " rpm\nTransmisión: " + carro.getTipoTransmision() + "\nMarcha: " + carro.getMarchaActual()
+                + "\nPunto muerto: " + (carro.isPuntoMuerto() ? "sí" : "no"),
                 "Estado del vehículo", JOptionPane.INFORMATION_MESSAGE);
     }
 }
