@@ -115,8 +115,9 @@ F_tracción_max = masa × a_tracción_max
 
 El reparto, altura y adherencia se han calibrado juntos para el eje delantero;
 no son valores de catálogo. El radio geométrico no es el radio dinámico bajo
-carga; queda pendiente medirlo o documentarlo. La desaceleración máxima del
-perfil (1,05 g) también es un parámetro estimado, no una cifra de Volkswagen.
+carga; queda pendiente medirlo o documentarlo. El coeficiente de frenado
+(`1,05`) también es un parámetro **calibrado** para reproducir la frenada
+documentada, no una cifra de Volkswagen.
 
 ## Modelo longitudinal
 
@@ -125,6 +126,7 @@ El avance se calcula con unidades SI y pasos de tiempo pequeños:
 ```text
 F_rueda = par_motor(rpm) × relación_marcha × relación_final × factor_entrega / radio_rueda
 F_res   = F0 + F1 × velocidad_kmh + F2 × velocidad_kmh²
+F_freno = F_freno_delantero + F_freno_trasero
 a       = (F_rueda - F_res - F_freno - F_motor_frenado) / masa
 ```
 
@@ -144,8 +146,30 @@ Al apagar el motor con una marcha engranada, el modelo mantiene la transmisión
 conectada y aplica un par de fricción y bombeo **estimado** del 18 % del par de
 la curva a las rpm mecánicas, sin combustión. Con ese supuesto, el Golf apagado
 a 100 km/h en 3.ª se detiene en unos 38 s y 420 m. El coeficiente no es un dato
-de Volkswagen; para simular punto muerto o embrague desacoplado haría falta
-modelar esa desconexión.
+de Volkswagen. Al desembragar (`setPuntoMuerto(true)`) la transmisión deja de
+arrastrar al motor: no hay tracción ni freno motor, el régimen cae a ralentí y
+el vehículo solo planea, con lo que desde 100 km/h tarda unos 300 s y recorre
+unos 2,9 km. Es el único caso en que el modelo planea.
+
+### Frenado por eje y ABS
+
+La demanda del pedal se reparte entre los ejes en proporción a la **carga
+dinámica** de cada uno, no al reparto estático. Al frenar, la transferencia de
+carga descarga el eje trasero y carga el delantero:
+
+```text
+Fz_del = masa × g × fracción_delantera + masa × a × altura_CG / batalla
+Fz_tra = masa × g × (1 - fracción_delantera) - masa × a × altura_CG / batalla
+F_freno_eje = mín(demanda_eje, μ_frenado × Fz_eje)
+```
+
+Como la carga dinámica depende de la deceleración y la deceleración depende de
+la fuerza total, el reparto se resuelve por iteración de punto fijo en cada
+paso. El recorte `μ_frenado × Fz_eje` representa el ABS: ningún eje puede pedir
+más fuerza que el agarre que soporta. Con el mismo coeficiente en ambos ejes, el
+reparto sigue a la carga dinámica y la deceleración a fondo resulta
+`μ_frenado × g` —de ahí que las distancias documentadas no cambien—; si un eje
+pierde agarre, su fuerza se recorta y la frenada se alarga.
 
 ## Implementación y calibración inicial
 
@@ -249,6 +273,7 @@ modelo completo de neumáticos o suspensión.
 2. Explicar y reducir la desviación de 0–160/0–200 frente a pruebas
    instrumentadas comparables; primero reproducir la configuración de prueba
    (masa/ruedas/reparto conocidos) antes de calibrar parámetros globales.
-3. Mejorar el frenado para representar variación de agarre, ABS y carga sobre
-   cada eje; contrastar con mediciones comparables.
+3. Contrastar el reparto de frenado por eje con mediciones comparables; el
+   modelo ya reparte por carga dinámica y recorta por agarre (ABS), pero el
+   coeficiente de frenado sigue siendo un valor calibrado único.
 4. Separar el modelo genérico de los perfiles ficticios heredados.

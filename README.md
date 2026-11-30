@@ -1,6 +1,6 @@
 # CarSpot · Simulador Longitudinal de Vehículos
 
-**Versión 1.1** · Java 22 + Swing · [Historial de cambios](CHANGELOG.md)
+**Versión 1.1.2** · Java 22 + Swing · [Historial de cambios](CHANGELOG.md)
 
 **CarSpot** es un simulador de escritorio desarrollado en **Java 22 y Swing** que modela la dinámica longitudinal de vehículos reales en tiempo real. A diferencia de un ejercicio discreto por pasos fijos, el proyecto integra las ecuaciones físicas de movimiento en función de curvas de par motor, relaciones de transmisión, transferencia de carga entre ejes y resistencias de rodadura y aerodinámica obtenidas de fichas técnicas oficiales y ensayos de laboratorio (*coastdown* de la EPA).
 
@@ -40,6 +40,11 @@ $$a = \frac{F_{\text{motriz}} - F_{\text{freno}} - F_{\text{resistencia}}}{m}$$
 4. **Resistencia en carretera ([`ResistenciaCarretera`](simuladorDeVehiculo/src/autonoma/models/fisica/ResistenciaCarretera.java))**:
    Admite tanto el modelo aerodinámico/rodadura clásico ($C_d A$ y $C_{rr}$) como polinomios de desaceleración en carretera (*coastdown* de la EPA) en función de la velocidad $v$ en $\text{km/h}$:
    $$F_{\text{resistencia}}(v) = F_0 + F_1 v + F_2 v^2$$
+5. **Frenado por eje y ABS ([`ModeloAdherenciaLongitudinal`](simuladorDeVehiculo/src/autonoma/models/fisica/ModeloAdherenciaLongitudinal.java))**:
+   La demanda del pedal se reparte entre los ejes según la **carga dinámica** de cada uno, no el reparto estático. Al frenar, la transferencia de carga descarga el eje trasero y carga el delantero, y cada eje se recorta a su agarre disponible:
+   $$F_{z,\text{del}} = mg\,f_{\text{del}} + \frac{m\,a\,h_{\text{CG}}}{L} \qquad F_{z,\text{tra}} = mg\,(1-f_{\text{del}}) - \frac{m\,a\,h_{\text{CG}}}{L}$$
+   $$F_{\text{freno,eje}} = \min\left(F_{\text{demanda,eje}},\; \mu_{\text{frenado}} \cdot F_{z,\text{eje}}\right)$$
+   El recorte representa el **ABS**: ningún eje puede pedir más fuerza que el agarre que soporta. Como la carga dinámica depende de la deceleración y la deceleración de la fuerza total, el reparto se resuelve por iteración de punto fijo en cada paso de simulación. Con el mismo coeficiente en ambos ejes la deceleración a fondo resulta $\mu_{\text{frenado}}\,g$; si un eje pierde agarre, su fuerza se recorta y la frenada se alarga.
 
 ### 2. Arquitectura desacoplada
 
@@ -49,7 +54,7 @@ El código separa estrictamente la simulación física de la interfaz gráfica y
 | --- | --- |
 | `autonoma.models` | Clase base abstracta `Carro` con el estado del vehículo y la integración longitudinal SI, sin dependencias de Swing ni de audio |
 | `autonoma.models.vehiculos` | Vehículos concretos (`GolfGtiMk85`, `SubaruBrzZd8`) que extienden `Carro` y catálogo (`CatalogoVehiculos`) |
-| `autonoma.models.fisica` | Modelos físicos reutilizables: `ResistenciaCarretera`, `ModeloAdherenciaLongitudinal` y `TipoTraccion` |
+| `autonoma.models.fisica` | Modelos físicos reutilizables: `ResistenciaCarretera`, `ModeloAdherenciaLongitudinal` (tracción y frenado por eje), `RepartoFrenado` y `TipoTraccion` |
 | `autonoma.models.motores` | Clase base `Motor`, interpolador `CurvaParMotor` y curvas específicas (`MotorGolfGtiMk85`, `MotorSubaruBrzZd8`) |
 | `autonoma.models.transmisiones` | Contrato `CajaCambios`, base `AbstractCajaCambios` y transmisiones (`CajaDsg7GolfGti`, `CajaManual`, `CajaAutomatica`) |
 | `autonoma.views` | Interfaz gráfica Swing (`Cabina`, `InteriorFactory`, `IndicadorCircular`) y atajos de teclado |
@@ -87,7 +92,7 @@ También se puede abrir [`simuladorDeVehiculo/`](simuladorDeVehiculo/) directame
 
 ### Pruebas automáticas
 
-El modelo físico incluye una suite determinista sin dependencias externas que comprueba aceleraciones, velocidad máxima, frenada, protección de sobrerrevoluciones, rango de marchas de la DSG y apagado en marcha. Desde la raíz:
+El modelo físico incluye una suite determinista sin dependencias externas que comprueba aceleraciones, velocidad máxima, frenada, reparto de frenado por eje con ABS, protección de sobrerrevoluciones, rango de marchas de la DSG, apagado en marcha y planeo en punto muerto. Desde la raíz:
 
 ```bash
 ./simuladorDeVehiculo/pruebas.sh
@@ -103,9 +108,10 @@ La suite termina con código de salida distinto de cero si alguna comprobación 
 
 ### Controles en la cabina
 
-- **Encender / Apagar**: Arranca o detiene el motor. Si se apaga en movimiento con una marcha engranada, el vehículo pierde la combustión pero conserva el freno de fricción y bombeo del motor: desde 100 km/h se detiene en unos 36–38 s, en lugar de planear durante minutos.
+- **Encender / Apagar**: Arranca o detiene el motor. Si se apaga en movimiento con una marcha engranada, el vehículo pierde la combustión pero conserva el freno de fricción y bombeo del motor: desde 100 km/h se detiene en unos 36–38 s. Con el embrague pisado o en punto muerto no hay arrastre del motor y el coche planea: desde 100 km/h tarda unos 300 s y recorre unos 2,9 km.
 - **Acelerador · mantener / Freno · mantener**: Mantén presionado con el mouse, o usa las teclas **`W`** y **`S`**. Los pedales se liberan automáticamente si la ventana pierde el foco.
 - **Cambio de marcha (vehículos manuales)**: Botones **`－ Marcha`** y **`＋ Marcha`** en pantalla, o teclas **`-`** y **`+`** del teclado.
+- **Punto muerto / desembragar**: Botón **`Punto muerto`** o tecla **`N`**. Desconecta la transmisión: no hay tracción ni freno motor, el régimen cae a ralentí y el vehículo solo planea. Vuelve a pulsar para embragar.
 - **Estado**: Muestra un resumen instantáneo de velocidad, régimen, transmisión y marcha actual.
 
 ---

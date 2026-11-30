@@ -28,6 +28,7 @@ public abstract class Carro {
     private double freno;
     private double revoluciones;
     private double tiempoCambioRestante;
+    private boolean puntoMuerto;
 
     protected Carro(String nombre, Motor motor, CajaCambios cajaCambios, double masaKg,
             double radioRuedaM, ResistenciaCarretera resistenciaCarretera,
@@ -74,20 +75,29 @@ public abstract class Carro {
         if (freno > 0.05) acelerador = 0;
     }
 
+    /** Desembraga (true) o vuelve a embragar (false): punto muerto o embrague pisado. */
+    public void setPuntoMuerto(boolean valor) {
+        puntoMuerto = valor;
+    }
+
     /** Avanza el modelo por un paso en segundos; dt se limita para evitar saltos al pausar la UI. */
     public void actualizar(double dt) {
         if (!Double.isFinite(dt) || dt <= 0) return;
         double paso = Math.min(dt, 0.05);
+        // En punto muerto o con el embrague pisado la caja no arrastra al motor.
+        boolean transmite = !puntoMuerto;
         int marchaAntes = cajaCambios.getMarchaActual();
         boolean permitirCambio = tiempoCambioRestante <= 0;
-        if (encendido) {
+        if (encendido && transmite) {
             cajaCambios.actualizar(velocidadMps, motor, acelerador, radioRuedaM, permitirCambio);
             if (cajaCambios.getMarchaActual() != marchaAntes) {
                 int saltos = Math.abs(cajaCambios.getMarchaActual() - marchaAntes);
                 tiempoCambioRestante = RETARDO_CAMBIO_S * saltos;
             }
         }
-        int rpmCalculadas = encendido ? cajaCambios.getRevoluciones() : 0;
+        int rpmCalculadas = !encendido ? 0
+                : !transmite ? motor.getRevolucionesMinimas()
+                : cajaCambios.getRevoluciones();
         if (encendido && velocidadMps < 0.5) rpmCalculadas = motor.getRevolucionesMinimas();
         revoluciones = rpmCalculadas;
 
@@ -97,13 +107,16 @@ public abstract class Carro {
         double fuerzaMotorEnRuedas = enCorteInyeccion ? 0 : motor.getParNm(revoluciones)
                 * cajaCambios.getRelacionActual() * cajaCambios.getRelacionFinal()
                 * cajaCambios.getEficiencia() / radioRuedaM;
-        double fuerzaTraccion = acelerador * fuerzaMotorEnRuedas;
+        double fuerzaTraccion = transmite ? acelerador * fuerzaMotorEnRuedas : 0;
         fuerzaTraccion = modeloAdherencia.limitarFuerzaTraccionN(fuerzaTraccion);
 
         double fuerzaResistencia = resistenciaCarretera.calcularFuerzaN(velocidadMps);
         double fuerzaFrenado = modeloAdherencia.calcularFuerzaFrenadoN(freno);
         double fuerzaMotor;
-        if (!encendido) {
+        if (!transmite) {
+            // Desembragado: sin tracción y sin arrastre del motor.
+            fuerzaMotor = 0;
+        } else if (!encendido) {
             // Sin combustión el motor sigue frenando mientras la marcha esté
             // engranada: fricción interna, bombeo y accesorios.
             fuerzaMotor = -calcularFrenoMotor(rpmMecanicas, FRACCION_PAR_FRICCION_MOTOR_APAGADO);
@@ -167,6 +180,7 @@ public abstract class Carro {
     public String getTipoTransmision() { return cajaCambios.getTipo(); }
     public boolean isManual() { return cajaCambios.esManual(); }
     public boolean isEncendido() { return encendido; }
+    public boolean isPuntoMuerto() { return puntoMuerto; }
     public Motor getMotor() { return motor; }
     public CajaCambios getCajaCambios() { return cajaCambios; }
     public double getMasaKg() { return masaKg; }
