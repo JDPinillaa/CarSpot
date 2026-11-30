@@ -11,7 +11,9 @@ package autonoma.models.fisica;
 public final class ModeloAdherenciaLongitudinal {
     private static final double GRAVEDAD = 9.80665;
     // Iteraciones del punto fijo entre carga dinámica y fuerza de frenado.
-    private static final int ITERACIONES_PUNTO_FIJO = 6;
+    private static final int ITERACIONES_PUNTO_FIJO = 10;
+    // Tolerancia de convergencia del punto fijo, en m/s².
+    private static final double TOLERANCIA_DESACELERACION = 1e-6;
 
     private final double masaKg;
     private final double coeficienteAdherencia;
@@ -104,22 +106,29 @@ public final class ModeloAdherenciaLongitudinal {
         double fuerzaPedidaN = demanda * pesoN
                 * Math.max(coeficienteFrenadoDelantero, coeficienteFrenadoTrasero);
         double desaceleracion = 0;
-        double fuerzaDelanteraN = 0;
-        double fuerzaTraseraN = 0;
         for (int iteracion = 0; iteracion < ITERACIONES_PUNTO_FIJO; iteracion++) {
-            double transferenciaN = masaKg * desaceleracion * alturaCentroGravedadM / batallaM;
-            double cargaDelanteraN = Math.max(0, pesoN * fraccionPesoDelantero + transferenciaN);
-            double cargaTraseraN = Math.max(0, pesoN * (1.0 - fraccionPesoDelantero) - transferenciaN);
-            double cargaTotalN = cargaDelanteraN + cargaTraseraN;
-            if (cargaTotalN <= 0) {
-                return new RepartoFrenado(0, 0);
+            double totalN = repartirEnEjes(desaceleracion, pesoN, fuerzaPedidaN).fuerzaTotalN();
+            double siguienteMps2 = totalN / masaKg;
+            boolean convergio = Math.abs(siguienteMps2 - desaceleracion) <= TOLERANCIA_DESACELERACION;
+            desaceleracion = siguienteMps2;
+            if (convergio) {
+                break;
             }
-            fuerzaDelanteraN = Math.min(fuerzaPedidaN * cargaDelanteraN / cargaTotalN,
-                    coeficienteFrenadoDelantero * cargaDelanteraN);
-            fuerzaTraseraN = Math.min(fuerzaPedidaN * cargaTraseraN / cargaTotalN,
-                    coeficienteFrenadoTrasero * cargaTraseraN);
-            desaceleracion = (fuerzaDelanteraN + fuerzaTraseraN) / masaKg;
         }
-        return new RepartoFrenado(fuerzaDelanteraN, fuerzaTraseraN);
+        // Las fuerzas se recalculan con la deceleración ya convergida para que
+        // el reparto devuelto sea coherente con la carga dinámica que lo limita.
+        return repartirEnEjes(desaceleracion, pesoN, fuerzaPedidaN);
+    }
+
+    private RepartoFrenado repartirEnEjes(double desaceleracion, double pesoN, double fuerzaPedidaN) {
+        double transferenciaN = masaKg * desaceleracion * alturaCentroGravedadM / batallaM;
+        double cargaDelanteraN = Math.max(0, pesoN * fraccionPesoDelantero + transferenciaN);
+        double cargaTraseraN = Math.max(0, pesoN * (1.0 - fraccionPesoDelantero) - transferenciaN);
+        double cargaTotalN = cargaDelanteraN + cargaTraseraN;
+        return new RepartoFrenado(
+                Math.min(fuerzaPedidaN * cargaDelanteraN / cargaTotalN,
+                        coeficienteFrenadoDelantero * cargaDelanteraN),
+                Math.min(fuerzaPedidaN * cargaTraseraN / cargaTotalN,
+                        coeficienteFrenadoTrasero * cargaTraseraN));
     }
 }
