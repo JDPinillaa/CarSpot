@@ -99,6 +99,8 @@ public final class ModeloAdherenciaLongitudinal {
             return new RepartoFrenado(0, 0);
         }
         double pesoN = masaKg * GRAVEDAD;
+        // El pedal a fondo pide el agarre del eje con más adherencia; el reparto
+        // y el recorte por eje deciden después cuánto llega a cada rueda.
         double fuerzaPedidaN = demanda * pesoN
                 * Math.max(coeficienteFrenadoDelantero, coeficienteFrenadoTrasero);
         double desaceleracion = 0;

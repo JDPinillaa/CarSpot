@@ -18,7 +18,7 @@ Memoria breve del simulador Java; actualizar cuando cambien decisiones o estado.
     `ModeloAdherenciaLongitudinal` y `TipoTraccion`.
 - Suite de pruebas deterministas sin dependencias en
   `simuladorDeVehiculo/test/autonoma/tests/PruebasSimulador.java`; se ejecuta
-  con `./simuladorDeVehiculo/pruebas.sh` o `ant pruebas`. 18 comprobaciones.
+  con `./simuladorDeVehiculo/pruebas.sh` o `ant pruebas`. 21 comprobaciones.
 - Vehículos activos:
   1. **Volkswagen Golf GTI Mk8.5 (265 PS, DSG7, FWD)**: 0–100 en 5,75 s,
      0–200 en 21,03 s, vmax 250 km/h; frenada 100–0 en 36,38 m.
