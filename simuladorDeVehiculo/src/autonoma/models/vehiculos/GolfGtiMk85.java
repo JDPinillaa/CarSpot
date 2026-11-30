@@ -33,7 +33,8 @@ public final class GolfGtiMk85 extends Carro {
     private static final double ADHERENCIA_LONGITUDINAL = 1.11;
     private static final double REPARTO_PESO_DELANTERO = 0.62;
     private static final double ALTURA_CENTRO_GRAVEDAD_M = 0.55;
-    private static final double DESACELERACION_MAXIMA_FRENADO_G = 1.05;
+    // Calibrado para reproducir la frenada 100-0 km/h documentada.
+    private static final double COEFICIENTE_FRENADO = 1.05;
 
     public GolfGtiMk85() {
         super(
@@ -52,7 +53,7 @@ public final class GolfGtiMk85 extends Carro {
                         REPARTO_PESO_DELANTERO,
                         ALTURA_CENTRO_GRAVEDAD_M,
                         BATALLA_M,
-                        DESACELERACION_MAXIMA_FRENADO_G,
+                        COEFICIENTE_FRENADO,
                         TipoTraccion.DELANTERA)
         );
     }

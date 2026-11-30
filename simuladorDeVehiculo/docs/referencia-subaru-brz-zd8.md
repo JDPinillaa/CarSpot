@@ -64,8 +64,11 @@ la EPA para la misma motorización de 2,4 litros y 6 velocidades.
      parámetros **calibrados** que agrupan pérdidas mecánicas del tren motriz e
      inercia rotacional equivalente (no modelada por separado en la ecuación de
      masa puntual).
-   - `aceleracionMaximaFrenadoG = 1,10` es un valor **estimado** para reproducir
-     distancias de frenado de `33–35 m` desde `100 km/h`.
+   - `coeficienteFrenado = 1,10` es un valor **calibrado** para reproducir
+     distancias de frenado de `33–35 m` desde `100 km/h`. El frenado se reparte
+     entre ejes según la carga dinámica de cada uno y se recorta a `μ_frenado ×
+     Fz` por eje (ABS); con 53% de peso delantero y `h = 0,456 m`, el eje
+     delantero asume cerca del 73% de la fuerza a fondo.
 
 ## Resultados de simulación y validación
 

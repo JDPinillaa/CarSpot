@@ -1,6 +1,6 @@
 # Simulador de Vehículos CarSpot
 
-**Versión 1.1** · Aplicación de escritorio Java/Swing con dinámica longitudinal propia. Incluye dos
+**Versión 1.1.2** · Aplicación de escritorio Java/Swing con dinámica longitudinal propia. Incluye dos
 vehículos implementados como subclases de `Carro` en `autonoma.models.vehiculos`:
 - **Volkswagen Golf GTI Mk8.5 europeo** (265 PS, tracción delantera, DSG7):
   [`docs/referencia-golf-gti-mk8-5.md`](docs/referencia-golf-gti-mk8-5.md)
@@ -75,7 +75,7 @@ en la carpeta `docs/`.
 | `models.motores.MotorGolfGtiMk85` / `MotorSubaruBrzZd8` | Curvas de par de los motores EA888 evo4 (265 PS) y FA24D (234 PS) |
 | `models.transmisiones.CajaCambios` | Contrato de transmisión y cajas concretas (`CajaDsg7GolfGti`, `CajaAutomatica`, `CajaManual`) |
 | `models.fisica.ResistenciaCarretera` | Rodadura y resistencia aerodinámica |
-| `models.fisica.ModeloAdherenciaLongitudinal` / `TipoTraccion` | Límite de tracción según eje motriz (FWD/RWD/AWD) y fuerza de frenado |
+| `models.fisica.ModeloAdherenciaLongitudinal` / `RepartoFrenado` / `TipoTraccion` | Límite de tracción según eje motriz (FWD/RWD/AWD) y frenado por eje con carga dinámica y ABS |
 | `views.Cabina` | Ventana, controles, atajos de teclado y ciclo de actualización |
 | `views.InteriorFactory` | Construcción visual del tablero de instrumentos |
 | `views.IndicadorCircular` | Indicadores de velocidad y revoluciones |

@@ -31,7 +31,8 @@ public final class SubaruBrzZd8 extends Carro {
     // Parámetros longitudinales estimados/calibrados
     private static final double FACTOR_ENTREGA_PAR_EFECTIVO = 0.80;
     private static final double ADHERENCIA_LONGITUDINAL = 0.96;
-    private static final double DESACELERACION_MAXIMA_FRENADO_G = 1.10;
+    // Calibrado para reproducir la frenada 100-0 km/h documentada.
+    private static final double COEFICIENTE_FRENADO = 1.10;
 
     public SubaruBrzZd8() {
         super(
@@ -50,7 +51,7 @@ public final class SubaruBrzZd8 extends Carro {
                         REPARTO_PESO_DELANTERO,
                         ALTURA_CENTRO_GRAVEDAD_M,
                         BATALLA_M,
-                        DESACELERACION_MAXIMA_FRENADO_G,
+                        COEFICIENTE_FRENADO,
                         TipoTraccion.TRASERA)
         );
     }
